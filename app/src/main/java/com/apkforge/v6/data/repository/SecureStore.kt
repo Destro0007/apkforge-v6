@@ -98,19 +98,19 @@ class SecureStore(context: Context) {
     fun hasAnyAiKey() = openRouterKey.isNotBlank() || geminiKey.isNotBlank() || groqKey.isNotBlank()
 
     // ── Method-style accessors (used by AppViewModel, SettingsScreen) ─────────
-    fun getGithubToken(): String? = load(KEY_GITHUB_TOKEN).ifBlank { null }
+    @JvmName("readGithubToken") fun getGithubToken(): String? = load(KEY_GITHUB_TOKEN).ifBlank { null }
     fun storeGithubToken(v: String) = store(KEY_GITHUB_TOKEN, v)
     fun clearGithubToken() = store(KEY_GITHUB_TOKEN, "")
 
-    fun getOpenRouterKey(): String? = load(KEY_OPENROUTER_KEY).ifBlank { null }
+    @JvmName("readOpenRouterKey") fun getOpenRouterKey(): String? = load(KEY_OPENROUTER_KEY).ifBlank { null }
     fun storeOpenRouterKey(v: String) = store(KEY_OPENROUTER_KEY, v)
 
-    fun getGeminiKey(): String? = load(KEY_GEMINI_KEY).ifBlank { null }
+    @JvmName("readGeminiKey") fun getGeminiKey(): String? = load(KEY_GEMINI_KEY).ifBlank { null }
     fun storeGeminiKey(v: String) = store(KEY_GEMINI_KEY, v)
 
-    fun getGroqKey(): String? = load(KEY_GROQ_KEY).ifBlank { null }
+    @JvmName("readGroqKey") fun getGroqKey(): String? = load(KEY_GROQ_KEY).ifBlank { null }
     fun storeGroqKey(v: String) = store(KEY_GROQ_KEY, v)
 
-    fun getGithubClientId(): String? = load(KEY_GITHUB_CLIENT_ID).ifBlank { null }
+    @JvmName("readGithubClientId") fun getGithubClientId(): String? = load(KEY_GITHUB_CLIENT_ID).ifBlank { null }
     fun storeGithubClientId(v: String) = store(KEY_GITHUB_CLIENT_ID, v)
 }
