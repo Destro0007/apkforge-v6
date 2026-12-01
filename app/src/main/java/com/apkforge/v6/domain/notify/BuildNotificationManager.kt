@@ -8,7 +8,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.apkforge.v6.ui.MainActivity
+import com.apkforge.v6.MainActivity
 
 /**
  * BuildNotificationManager — sends a notification when a build finishes.

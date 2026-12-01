@@ -4,10 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.*
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.apkforge.v6.ui.AppViewModel
-import com.apkforge.v6.ui.NavGraph
+import com.apkforge.v6.ui.AppNavHost
 import com.apkforge.v6.ui.common.APKForgeTheme
 
 class MainActivity : ComponentActivity() {
@@ -17,8 +18,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val vm: AppViewModel = viewModel()
             val theme by vm.prefs.theme.collectAsState(initial = "system")
-            APKForgeTheme(themeMode = theme) {
-                NavGraph.AppNavHost(vm = vm)
+            val dark = when (theme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
+            APKForgeTheme(darkTheme = dark) {
+                AppNavHost(vm = vm)
             }
         }
     }
