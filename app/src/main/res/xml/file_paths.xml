@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- APKs downloaded to app-specific external files dir -->
+    <external-files-path name="apks" path="APKs/" />
+    <!-- APKs in app-specific internal cache -->
+    <cache-path name="apk_cache" path="apks/" />
+    <!-- Files dir for exports -->
+    <files-path name="files" path="." />
+</paths>
