@@ -1,5 +1,8 @@
 package com.apkforge.v6.domain.ai
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 /**
  * ExplainerAgent — "Explain My App" AI tutor (v6).
  *
