@@ -107,7 +107,7 @@ fun TemplateGalleryScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("🔍", fontSize = 48.sp)
                         Spacer(Modifier.height(12.dp))
-                        Text("No templates match "$query"",
+                        Text("No templates match \"$query\"",
                             style = MaterialTheme.typography.titleMedium)
                         TextButton(onClick = { query = ""; selectedCategory = "All" }) {
                             Text("Clear filters")
