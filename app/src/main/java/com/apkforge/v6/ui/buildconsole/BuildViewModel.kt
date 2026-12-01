@@ -116,9 +116,9 @@ class BuildViewModel(application: Application) : AndroidViewModel(application) {
                             localPath = apk.absolutePath,
                             packageName = project.applicationId,
                             versionName = project.versionName,
-                            versionCode = project.versionCode.toLong(),
+                            versionCode = project.versionCode,
                             sizeBytes = apk.length(),
-                            signatureInfo = null,
+                            signatureInfo = "",
                             isDebugSigned = buildType == "debug"
                         )
                         repo.saveApk(record)

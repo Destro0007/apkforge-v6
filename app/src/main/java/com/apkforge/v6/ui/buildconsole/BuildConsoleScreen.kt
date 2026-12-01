@@ -205,7 +205,7 @@ fun BuildConsoleScreen(projectId: Long, vm: AppViewModel, navController: NavCont
                         Button(
                             onClick = {
                                 val p = project ?: return@Button
-                                vm.viewModelScope.launch {
+                                scope.launch {
                                     val sourceFiles = vm.repo.getFiles(projectId)
                                     val github = vm.buildGitHubClient() ?: return@launch
                                     buildVm.startBuild(

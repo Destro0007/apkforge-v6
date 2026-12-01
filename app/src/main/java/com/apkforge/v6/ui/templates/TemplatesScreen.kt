@@ -31,7 +31,7 @@ data class AppTemplate(
     val category: String
 )
 
-val TEMPLATES = listOf(
+val TEMPLATES: List<AppTemplate> get() = listOf(
     AppTemplate("Basic Android App", "Simple Hello World with MainActivity",
         Icons.Default.Android, "com.example.basic", BASIC_TEMPLATE, "Starter"),
     AppTemplate("To-Do List", "Task manager with add/complete/delete",
@@ -622,7 +622,7 @@ fun ExpenseApp() {
             Card(Modifier.fillMaxWidth().padding(16.dp)) {
                 Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Balance", style = MaterialTheme.typography.labelMedium)
-                    Text("₹${"%.2f".format(total)}", style = MaterialTheme.typography.headlineMedium,
+                    Text("₹${'$'}{"%.2f".format(total)}", style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (total >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                 }
@@ -638,7 +638,7 @@ fun ExpenseApp() {
                                 Text(exp.title, fontWeight = FontWeight.SemiBold)
                                 Text(exp.category, style = MaterialTheme.typography.labelSmall)
                             }
-                            Text("${if (exp.isIncome) "+" else "-"}₹${"%.2f".format(exp.amount)}",
+                            Text("${'$'}{if (exp.isIncome) "+" else "-"}₹${'$'}{"%.2f".format(exp.amount)}",
                                 color = if (exp.isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                                 fontWeight = FontWeight.Bold)
                         }

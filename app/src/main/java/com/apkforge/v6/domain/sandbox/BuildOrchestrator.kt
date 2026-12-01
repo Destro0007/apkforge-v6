@@ -45,7 +45,7 @@ class BuildOrchestrator(
 ) {
     // ── Public state ─────────────────────────────────────────────────────────
     private val _status = MutableStateFlow(BuildStatus.WAITING)
-    val status: StateFlow<BuildStatus> = _status
+    val status: StateFlow<String> = _status
 
     private val _log = MutableStateFlow("")
     val log: StateFlow<String> = _log
@@ -250,24 +250,27 @@ class BuildOrchestrator(
 
             setStage("Connecting to GitHub")
             appendLog("🔗 Connecting to GitHub…")
-            repoName = project.githubRepo.ifBlank {
-                project.name.lowercase().replace(Regex("[^a-z0-9-]"), "-")
+            val slug = project.githubRepo.ifBlank {
+                project.name.lowercase().replace(Regex("[^a-z0-9-]"), "-").trim('-').ifBlank { "apkforge-app" }
             }
-            github.ensureRepo(repoName)
+            val (repoOwner, repoShort) = if (slug.contains("/"))
+                slug.substringBefore("/") to slug.substringAfter("/")
+            else github.whoAmI() to slug
+            repoName = github.ensureRepo(repoOwner, repoShort)
 
             setStage("Committing source files")
             appendLog("⬆️ Pushing ${assembled.size} files to github.com/$repoName…")
             github.commitFiles(
-                repoName = repoName,
+                repo = repoName,
                 branch = project.githubBranch.ifBlank { "main" },
                 files = assembled,
-                message = if (attempt == 1) "APKForge: initial build"
+                commitMessage = if (attempt == 1) "APKForge: initial build"
                           else "APKForge: auto-fix attempt $attempt"
             )
 
             setStage("Triggering GitHub Actions")
             appendLog("🚀 Dispatching build workflow…")
-            github.dispatchWorkflow(repoName = repoName, branch = project.githubBranch.ifBlank { "main" },
+            github.dispatchWorkflow(repo = repoName, workflow = "build.yml", branch = project.githubBranch.ifBlank { "main" },
                 inputs = mapOf("build_type" to buildType))
 
             appendLog("⏳ Waiting 20s for Actions to pick up job…")
@@ -277,6 +280,7 @@ class BuildOrchestrator(
 
             setStage("Fetching run")
             var run = github.latestRun(repoName)
+                ?: throw IllegalStateException("No GitHub Actions run was found for $repoName")
             runId = run.id
             appendLog("📋 Run #${run.runNumber} started (id: $runId)")
 

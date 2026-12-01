@@ -313,6 +313,6 @@ class ApiException(val code: Int, message: String, val url: String = "") : Excep
         404 -> "Repository or resource not found."
         422 -> "GitHub rejected the request (${message})."
         429 -> "GitHub rate limit reached. Try again in a minute."
-        else -> message
+        else -> message ?: "HTTP $code"
     }
 }

@@ -693,7 +693,7 @@ fun PomodoroApp() {
                 Spacer(Modifier.height(16.dp))
                 Text("%02d:%02d".format(m, s), fontSize = 72.sp)
                 Spacer(Modifier.height(8.dp))
-                Text("Sessions: $sessions", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
+                Text("Sessions: ${'$'}sessions", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
                 Spacer(Modifier.height(32.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Button(onClick = { running = !running }, modifier = Modifier.width(120.dp)) {

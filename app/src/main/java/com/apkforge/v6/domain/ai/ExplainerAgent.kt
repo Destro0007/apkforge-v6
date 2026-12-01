@@ -77,13 +77,13 @@ CONNECTIONS:
 """.trimIndent()
 
         return try {
-            val raw = aiProvider.complete(
-                model = model,
-                systemPrompt = "You are a helpful Android coding tutor. Be concise, friendly, and use simple language a beginner can understand.",
-                userPrompt = prompt,
-                maxTokens = 800,
-                temperature = 0.3
-            )
+            val raw = withContext(Dispatchers.IO) {
+                aiProvider.chat(
+                    model,
+                    "You are a helpful Android coding tutor. Be concise, friendly, and use simple language a beginner can understand.",
+                    listOf(ChatMessage.user(prompt))
+                )
+            }
             parseExplanation(raw)
         } catch (e: Exception) {
             Explanation(

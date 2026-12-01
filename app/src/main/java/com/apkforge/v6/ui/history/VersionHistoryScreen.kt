@@ -255,7 +255,7 @@ private fun TimelineEntry(
                             // Install (only if APK file exists)
                             if (record.apkPath.isNotBlank()) {
                                 OutlinedButton(onClick = onInstall, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Default.Install, null, Modifier.size(16.dp))
+                                    Icon(Icons.Default.InstallMobile, null, Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Install")
                                 }
