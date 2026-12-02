@@ -114,7 +114,7 @@ android {
     }
     signingConfigs {
         create("release") {
-            storeFile = file("../../signing/release.keystore")
+            storeFile = file("../signing/release.keystore")
             storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
             keyAlias = System.getenv("KEY_ALIAS") ?: "apkforge"
             keyPassword = System.getenv("KEY_PASSWORD") ?: ""
@@ -125,8 +125,7 @@ android {
             applicationIdSuffix = ".debug"
         }
         getByName("release") {
-            isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("release")
         }
     }
@@ -255,7 +254,7 @@ jobs:
         id: gradle_build
         run: |
           set -o pipefail
-          ./gradlew $gradleTask \
+          gradle $gradleTask \
             --no-daemon \
             --console=plain \
             --stacktrace \

@@ -108,6 +108,10 @@ jobs:
         with: { gradle-version: 8.9 }
       - name: Build every generated sample project
         run: bash ci/build-samples.sh
+      - name: Run the generated workflow's own steps (debug + signed release)
+        run: |
+          pip install pyyaml -q 2>/dev/null || true
+          bash ci/test-generated-workflow.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: sample-build-logs, path: "sample-*.log\nsamples-summary.txt" }

@@ -15,3 +15,4 @@ for d in */; do
 done
 echo "passed=$PASS failed=$FAILN"
 [ "$FAILN" -eq 0 ]
+

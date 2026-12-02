@@ -268,6 +268,7 @@ class BuildOrchestrator(
                           else "APKForge: auto-fix attempt $attempt"
             )
 
+            val previousRunId = try { github.latestRun(repoName)?.id } catch (_: Exception) { null }
             setStage("Triggering GitHub Actions")
             appendLog("🚀 Dispatching build workflow…")
             github.dispatchWorkflow(repo = repoName, workflow = "build.yml", branch = project.githubBranch.ifBlank { "main" },
@@ -279,8 +280,17 @@ class BuildOrchestrator(
             if (cancelled) return@withContext BuildOutcome.Cancelled
 
             setStage("Fetching run")
+            // Wait (up to ~90s) for the run we just triggered, not an older finished one
             var run = github.latestRun(repoName)
-                ?: throw IllegalStateException("No GitHub Actions run was found for $repoName")
+            var lookups = 0
+            while ((run == null || run.id == previousRunId) && lookups < 18 && !cancelled) {
+                delay(5000); lookups++
+                run = github.latestRun(repoName)
+            }
+            if (cancelled) return@withContext BuildOutcome.Cancelled
+            if (run == null || run.id == previousRunId) {
+                throw IllegalStateException("GitHub did not start a new build for $repoName. Check that Actions is enabled for the repo.")
+            }
             runId = run.id
             appendLog("📋 Run #${run.runNumber} started (id: $runId)")
 
