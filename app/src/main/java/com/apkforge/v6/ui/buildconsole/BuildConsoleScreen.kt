@@ -204,10 +204,25 @@ fun BuildConsoleScreen(projectId: Long, vm: AppViewModel, navController: NavCont
                     if (!isRunning) {
                         Button(
                             onClick = {
-                                val p = project ?: return@Button
+                                val p = project
+                                if (p == null) {
+                                    vm.showMessage("No project open. Go to Templates or Create, make an app, then tap Build.")
+                                    return@Button
+                                }
                                 scope.launch {
                                     val sourceFiles = vm.repo.getFiles(projectId)
-                                    val github = vm.buildGitHubClient() ?: return@launch
+                                    if (sourceFiles.isEmpty()) {
+                                        vm.showMessage("This project has no files yet.")
+                                        return@launch
+                                    }
+                                    val github = vm.buildGitHubClient()
+                                    if (github == null) {
+                                        vm.showMessage("Connect GitHub first: Settings → Connect GitHub.")
+                                        return@launch
+                                    }
+                                    if (autoFix && vm.buildAiProvider() == null) {
+                                        vm.showMessage("Auto-fix needs an AI key (Settings). Building without it.")
+                                    }
                                     buildVm.startBuild(
                                         repo = vm.repo,
                                         project = p,
