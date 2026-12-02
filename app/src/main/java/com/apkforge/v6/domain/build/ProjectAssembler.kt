@@ -229,7 +229,7 @@ jobs:
               -alias apkforge \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass apkforge_store \
-              -keypass apkforge_key \
+              -keypass apkforge_store \
               -dname "CN=APKForge, OU=Build, O=APKForge, L=Unknown, ST=Unknown, C=US"
             git config user.email "ci@apkforge"
             git config user.name "APKForge CI"
@@ -240,7 +240,7 @@ jobs:
         env:
           KEYSTORE_PASSWORD: apkforge_store
           KEY_ALIAS: apkforge
-          KEY_PASSWORD: apkforge_key
+          KEY_PASSWORD: apkforge_store
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
@@ -267,7 +267,7 @@ jobs:
         env:
           KEYSTORE_PASSWORD: apkforge_store
           KEY_ALIAS: apkforge
-          KEY_PASSWORD: apkforge_key
+          KEY_PASSWORD: apkforge_store
 
       # Always upload the full build log (even on failure) so the auto-fix agent
       # can download it and parse Kotlin/Java/AAPT errors.
@@ -306,7 +306,7 @@ mkdir -p signing
 if [ ! -f signing/release.keystore ]; then
   keytool -genkey -v -keystore signing/release.keystore \
     -alias apkforge -keyalg RSA -keysize 2048 -validity 10000 \
-    -storepass apkforge_store -keypass apkforge_key \
+    -storepass apkforge_store -keypass apkforge_store \
     -dname "CN=APKForge, OU=Build, O=APKForge, L=Unknown, ST=Unknown, C=US"
 fi
 """.trimIndent()

@@ -13,7 +13,7 @@ print("generated workflow steps:", list(steps))
 PY
 git init -q . && git config user.email ci@test && git config user.name ci
 export GITHUB_OUTPUT=/tmp/gh_out GITHUB_STEP_SUMMARY=/tmp/gh_sum; : > $GITHUB_OUTPUT; : > $GITHUB_STEP_SUMMARY
-export KEYSTORE_PASSWORD=apkforge_store KEY_ALIAS=apkforge KEY_PASSWORD=apkforge_key
+export KEYSTORE_PASSWORD=apkforge_store KEY_ALIAS=apkforge KEY_PASSWORD=apkforge_store
 run_step() { python3 -c "import json,sys;print(json.load(open('/tmp/gen-steps.json'))[sys.argv[1]])" "$1" > /tmp/step.sh; bash -e /tmp/step.sh; }
 echo "== generated step: Setup signing keystore"; run_step "Setup signing keystore"
 test -f signing/release.keystore
