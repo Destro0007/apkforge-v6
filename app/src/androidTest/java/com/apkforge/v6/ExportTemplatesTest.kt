@@ -16,7 +16,7 @@ class ExportTemplatesTest {
     @Test
     fun exportAllTemplates() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val root = File(ctx.getExternalFilesDir(null), "export").apply { deleteRecursively(); mkdirs() }
+        val root = File(ctx.filesDir, "export").apply { deleteRecursively(); mkdirs() }
         val templates = OfflineTemplateGallery.all
         assertTrue("no templates", templates.isNotEmpty())
         for (t in templates) {

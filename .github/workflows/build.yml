@@ -52,6 +52,8 @@ jobs:
           target: google_apis
           profile: pixel_5
           disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          ram-size: 3072M
           script: bash ci/emulator-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
