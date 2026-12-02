@@ -89,7 +89,10 @@ jobs:
           path: ci-out/
       - uses: actions/upload-artifact@v4
         if: always() && matrix.variant == 'debug'
-        with: { name: exported-sample-projects, path: exported/ }
+        with:
+          name: exported-sample-projects
+          path: exported/
+          include-hidden-files: true
       - name: Fail if the smoke test found problems
         run: test "$(cat ci-out/fail.txt)" = "0"
 
