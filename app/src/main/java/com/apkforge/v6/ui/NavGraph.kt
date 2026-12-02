@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 
 sealed class Screen(val route: String, val label: String, val icon: ImageVector) {
     object Simple       : Screen("simple",      "Build",    Icons.Default.Build)
+    object Simple       : Screen("simple",      "Build",    Icons.Default.Build)
     object Home         : Screen("home",        "Home",     Icons.Default.Home)
     object Projects     : Screen("projects",    "Projects", Icons.Default.FolderOpen)
     object AiStudio     : Screen("aistudio/{projectId}", "AI Studio", Icons.Default.AutoAwesome)
