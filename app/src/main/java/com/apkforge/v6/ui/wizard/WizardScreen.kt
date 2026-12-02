@@ -64,20 +64,11 @@ fun WizardScreen(
                     onNext = { desc, cat ->
                         description = desc
                         selectedCategory = cat
-                        vm.viewModelScope.launch {
-                            step = WizardStep.Generating  // Show generating while clarifying
-                            val result = vm.analyzeForClarification(desc, cat)
-                            if (result.canSkip || result.questions.isEmpty()) {
-                                // Skip directly to generation
-                                vm.generateApp(desc, cat, emptyMap()) { res, projId ->
-                                    generationResult = res
-                                    createdProjectId = projId
-                                    step = WizardStep.Preview
-                                }
-                            } else {
-                                clarifyQuestions = result.questions
-                                step = WizardStep.Clarify
-                            }
+                        step = WizardStep.Generating
+                        vm.generateApp(desc, cat, emptyMap()) { res, projId ->
+                            generationResult = res
+                            createdProjectId = projId
+                            step = WizardStep.Preview
                         }
                     }
                 )
@@ -114,7 +105,13 @@ fun WizardScreen(
                     streamedFiles = streamedFiles
                 )
 
-                WizardStep.Preview -> PreviewStep(
+                WizardStep.Preview -> if (createdProjectId <= 0L || generationResult?.error != null || generationResult?.files.isNullOrEmpty()) {
+                    FailedStep(
+                        message = generationResult?.error ?: "Something went wrong.",
+                        onRetry = { step = WizardStep.Describe },
+                        onBack = onBack
+                    )
+                } else PreviewStep(
                     result = generationResult,
                     improveText = improveText,
                     onImproveChange = { improveText = it },
@@ -719,5 +716,29 @@ private fun PreviewStep(
         }
 
         Spacer(Modifier.height(32.dp))
+    }
+}
+
+
+@Composable
+private fun FailedStep(message: String, onRetry: () -> Unit, onBack: () -> Unit) {
+    val needsKey = message.contains("No AI provider", true) || message.contains("key", true) || message.contains("401") || message.contains("403")
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("😕", fontSize = 48.sp)
+        Spacer(Modifier.height(12.dp))
+        Text("Could not create the app", color = Color.White, fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (needsKey) "Add a free AI key first: Settings → OpenRouter → Sign in or paste key.\n\n$message" else message,
+            color = Color.White.copy(.7f), style = MaterialTheme.typography.bodyMedium
+        )
+        Spacer(Modifier.height(20.dp))
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Try again") }
+        TextButton(onClick = onBack) { Text("Go back") }
     }
 }
