@@ -9,7 +9,7 @@ for d in */; do
     echo "PASS $d" | tee -a ../samples-summary.txt; PASS=$((PASS+1))
   else
     echo "FAIL $d" | tee -a ../samples-summary.txt; FAILN=$((FAILN+1))
-    grep -E "^e: |error:|What went wrong" -A2 ../../sample-$d.log | head -15
+    grep -E "^e: |error:|What went wrong" -A2 ../sample-$d.log | head -15
   fi
   echo "::endgroup::"
 done

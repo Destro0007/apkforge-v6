@@ -1,0 +1,27 @@
+name: Build exported samples (diagnostic)
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run id whose exported-sample-projects artifact to build
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  samples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: exported-sample-projects
+          path: exported
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.9 }
+      - run: bash ci/build-samples.sh
