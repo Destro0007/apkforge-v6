@@ -59,3 +59,7 @@
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn javax.annotation.**
 -keep class com.google.crypto.tink.** { *; }
+
+# Tink optional dependencies (not used on Android)
+-dontwarn com.google.api.client.**
+-dontwarn org.joda.time.**
