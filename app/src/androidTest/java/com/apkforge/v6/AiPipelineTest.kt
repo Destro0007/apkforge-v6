@@ -43,4 +43,20 @@ class AiPipelineTest {
         assertTrue("no models returned", models.isNotEmpty())
         assertTrue("no free models found", models.any { it.isFree })
     }
+
+    @Test
+    fun pastedCodeBecomesBuildableProject() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val pkg = com.apkforge.v6.ui.simple.simplePackage("Paste Test")
+        val prompt = com.apkforge.v6.ui.simple.simplePrompt("Paste Test", "shows a counter")
+        assertTrue(prompt.contains("package $pkg"))
+        val code = "```kotlin\npackage $pkg\n\nimport android.os.Bundle\nimport androidx.activity.ComponentActivity\nimport androidx.activity.compose.setContent\nimport androidx.compose.material3.*\nimport androidx.compose.runtime.*\n\nclass MainActivity : ComponentActivity() {\n    override fun onCreate(savedInstanceState: Bundle?) {\n        super.onCreate(savedInstanceState)\n        setContent { MaterialTheme { var n by remember { mutableStateOf(0) }; Button(onClick = { n++ }) { Text(\"Count \$n\") } } }\n    }\n}\n```"
+        val files = com.apkforge.v6.ui.simple.simpleFiles(1L, pkg, code, "")
+        assertEquals(1, files.size)
+        assertTrue(files[0].path.endsWith("MainActivity.kt"))
+        assertFalse(files[0].content.contains("```"))
+        val out = ProjectAssembler.assemble(ctx, Project(id = 1L, name = "Paste Test", applicationId = pkg), files, "debug")
+        val dir = File(ctx.filesDir, "export/simple_paste")
+        for ((p, c) in out) File(dir, p).apply { parentFile?.mkdirs(); writeText(c) }
+    }
 }
