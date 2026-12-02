@@ -22,6 +22,9 @@ import java.util.concurrent.TimeUnit
  */
 object GitHubAuth {
 
+    /** Public OAuth App client id used when the user has not entered their own. A client id is not a secret. */
+    const val DEFAULT_CLIENT_ID = "Ov23liAXGaMHcr1yBZtA"
+
     data class DeviceCodeResponse(
         val deviceCode: String,
         val userCode: String,

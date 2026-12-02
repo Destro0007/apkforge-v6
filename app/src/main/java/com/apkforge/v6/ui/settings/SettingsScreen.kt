@@ -7,6 +7,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -45,22 +54,84 @@ fun SettingsScreen(vm: AppViewModel, navController: NavController) {
     var showAiSection by remember { mutableStateOf(true) }
     var showBuildSection by remember { mutableStateOf(false) }
 
-    // GitHub Device Flow state
-    var deviceCode by remember { mutableStateOf("") }
-    var userCode by remember { mutableStateOf("") }
-    var verificationUrl by remember { mutableStateOf("") }
+    // GitHub Device Flow state (saveable so it survives rotation / the app being recreated while you're in the browser)
+    var deviceCode by rememberSaveable { mutableStateOf("") }
+    var userCode by rememberSaveable { mutableStateOf("") }
+    var verificationUrl by rememberSaveable { mutableStateOf("") }
+    var deviceInterval by rememberSaveable { mutableStateOf(5) }
+    var deviceExpiresAt by rememberSaveable { mutableStateOf(0L) }
+    var activeClientId by rememberSaveable { mutableStateOf("") }
+    var deviceFlowStatus by rememberSaveable { mutableStateOf("") }
     var deviceFlowBusy by remember { mutableStateOf(false) }
     var deviceFlowError by remember { mutableStateOf("") }
-    var deviceFlowPolling by remember { mutableStateOf(false) }
+    var resumeNow by remember { mutableStateOf(false) }
     var patMode by remember { mutableStateOf(false) }
     var patInput by remember { mutableStateOf("") }
     var patVisible by remember { mutableStateOf(false) }
     var clientId by remember { mutableStateOf("") }
     val uriHandler = LocalUriHandler.current
+    val clipboard = LocalClipboardManager.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val resetDeviceFlow = { deviceCode = ""; userCode = ""; deviceFlowStatus = "" }
+
+    // Check GitHub immediately when the user comes back from the browser
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) resumeNow = true }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Poll for the token while a device code is active. Network errors never end the wait.
+    LaunchedEffect(deviceCode) {
+        if (deviceCode.isBlank()) return@LaunchedEffect
+        var interval = deviceInterval.toLong().coerceAtLeast(5)
+        var lastPoll = 0L
+        var pendingToken: String? = null
+        while (isActive && deviceCode.isNotBlank()) {
+            val now = System.currentTimeMillis()
+            if (now > deviceExpiresAt) {
+                deviceFlowError = "The code expired. Tap \"Sign in with GitHub\" to get a new one."
+                resetDeviceFlow(); break
+            }
+            if (resumeNow || now - lastPoll >= interval * 1000) {
+                resumeNow = false; lastPoll = now
+                try {
+                    if (pendingToken == null) {
+                        when (val r = withContext(Dispatchers.IO) { GitHubAuth.pollForToken(activeClientId, deviceCode) }) {
+                            is GitHubAuth.PollResult.Success -> pendingToken = r.token
+                            is GitHubAuth.PollResult.SlowDown -> interval += 5
+                            is GitHubAuth.PollResult.Pending -> deviceFlowStatus = "Waiting for you to approve on GitHub\u2026"
+                            is GitHubAuth.PollResult.Error -> { deviceFlowError = r.message; resetDeviceFlow(); break }
+                        }
+                    }
+                    val token = pendingToken
+                    if (token != null) {
+                        deviceFlowStatus = "Approved \u2014 finishing sign-in\u2026"
+                        val login = withContext(Dispatchers.IO) { GitHubAuth.verifyToken(token) }
+                        withContext(Dispatchers.IO) {
+                            vm.secure.storeGithubToken(token)
+                            vm.prefs.setGithubUser(login)
+                        }
+                        deviceFlowError = ""
+                        resetDeviceFlow(); break
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: java.io.IOException) {
+                    deviceFlowStatus = "No connection to GitHub \u2014 will keep trying\u2026"
+                } catch (e: Exception) {
+                    deviceFlowError = e.message ?: "Sign-in failed"
+                    resetDeviceFlow(); break
+                }
+            }
+            delay(1000)
+        }
+    }
 
     // Load stored client ID
     LaunchedEffect(Unit) {
-        clientId = vm.secure.getGithubClientId() ?: ""
+        clientId = vm.secure.getGithubClientId()?.takeIf { it != GitHubAuth.DEFAULT_CLIENT_ID } ?: ""
     }
 
     // AI key state
@@ -159,94 +230,78 @@ fun SettingsScreen(vm: AppViewModel, navController: NavController) {
                     }
 
                     if (!patMode) {
-                        // OAuth Device Flow
+                        // GitHub sign-in (OAuth Device Flow, no client secret needed)
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = clientId,
-                            onValueChange = { clientId = it },
-                            label = { Text("GitHub OAuth App Client ID") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            supportingText = {
-                                Text("Create a free public OAuth App at github.com/settings/developers — no client secret needed for Device Flow")
-                            }
-                        )
+                        if (userCode.isBlank()) {
+                            Text(
+                                "Sign in with your GitHub account. GitHub opens in your browser with the account you are already signed in to \u2014 paste the code, tap Authorize, and you are done.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                         if (deviceFlowError.isNotBlank()) {
                             Text(deviceFlowError, color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         if (userCode.isNotBlank()) {
-                            // Show code to enter on GitHub
                             Card(colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                                 Column(Modifier.padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("1. Go to: $verificationUrl",
+                                    Text("1. GitHub is opening in your browser (tap the button if it did not).",
                                         style = MaterialTheme.typography.bodySmall)
-                                    Text("2. Enter code:", style = MaterialTheme.typography.bodySmall)
+                                    Text("2. Paste or type this code, then tap Authorize:",
+                                        style = MaterialTheme.typography.bodySmall)
                                     Text(userCode, style = MaterialTheme.typography.headlineMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary)
+                                    Text("The code is already copied.", style = MaterialTheme.typography.labelSmall)
                                     Button(onClick = {
+                                        clipboard.setText(AnnotatedString(userCode))
                                         try { uriHandler.openUri(verificationUrl) } catch (_: Exception) {}
                                     }) {
                                         Icon(Icons.Default.OpenInBrowser, null, Modifier.size(14.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text("Open GitHub")
+                                        Text("Copy code & open GitHub")
                                     }
-                                    if (deviceFlowPolling) {
-                                        Row(verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                                            Text("Waiting for authorization…",
-                                                style = MaterialTheme.typography.labelSmall)
-                                        }
+                                    Row(verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                                        Text(deviceFlowStatus.ifBlank { "Waiting for you to approve on GitHub\u2026" },
+                                            style = MaterialTheme.typography.labelSmall)
                                     }
+                                    TextButton(onClick = { deviceFlowError = ""; resetDeviceFlow() }) { Text("Cancel") }
                                 }
                             }
                         } else {
                             Button(
                                 onClick = {
-                                    if (clientId.isBlank()) { deviceFlowError = "Enter a Client ID first"; return@Button }
+                                    val id = clientId.trim().ifBlank { GitHubAuth.DEFAULT_CLIENT_ID }
                                     deviceFlowBusy = true; deviceFlowError = ""
-                                    vm.viewModelScope.launch(Dispatchers.IO) {
+                                    vm.viewModelScope.launch {
                                         try {
-                                            vm.secure.storeGithubClientId(clientId)
-                                            val resp = GitHubAuth.requestDeviceCode(clientId)
-                                            deviceCode = resp.deviceCode
-                                            userCode = resp.userCode
-                                            verificationUrl = resp.verificationUri
-                                            deviceFlowPolling = true
-                                            // Poll loop
-                                            var interval = resp.interval.toLong()
-                                            while (deviceFlowPolling) {
-                                                delay(interval * 1000)
-                                                when (val r = GitHubAuth.pollForToken(clientId, deviceCode)) {
-                                                    is GitHubAuth.PollResult.Success -> {
-                                                        vm.secure.storeGithubToken(r.token)
-                                                        val login = GitHubAuth.verifyToken(r.token)
-                                                        vm.prefs.setGithubUser(login)
-                                                        deviceFlowPolling = false
-                                                        userCode = ""
-                                                        deviceCode = ""
-                                                    }
-                                                    is GitHubAuth.PollResult.SlowDown -> { interval += 5 }
-                                                    is GitHubAuth.PollResult.Error -> {
-                                                        deviceFlowError = r.message
-                                                        deviceFlowPolling = false
-                                                        userCode = ""
-                                                    }
-                                                    is GitHubAuth.PollResult.Pending -> { /* keep polling */ }
-                                                }
+                                            val resp = withContext(Dispatchers.IO) {
+                                                if (id != GitHubAuth.DEFAULT_CLIENT_ID) vm.secure.storeGithubClientId(id)
+                                                GitHubAuth.requestDeviceCode(id)
                                             }
+                                            activeClientId = id
+                                            deviceInterval = resp.interval
+                                            deviceExpiresAt = System.currentTimeMillis() + resp.expiresIn * 1000L
+                                            verificationUrl = resp.verificationUri
+                                            userCode = resp.userCode
+                                            deviceFlowStatus = "Waiting for you to approve on GitHub\u2026"
+                                            clipboard.setText(AnnotatedString(resp.userCode))
+                                            deviceCode = resp.deviceCode   // starts polling
+                                            try { uriHandler.openUri(resp.verificationUri) } catch (_: Exception) {}
+                                        } catch (e: java.io.IOException) {
+                                            deviceFlowError = "Can't reach GitHub. Check your internet connection and try again."
                                         } catch (e: Exception) {
-                                            deviceFlowError = e.message ?: "Device flow error"
+                                            deviceFlowError = e.message ?: "Sign-in failed"
                                         } finally {
                                             deviceFlowBusy = false
                                         }
                                     }
                                 },
-                                enabled = !deviceFlowBusy && clientId.isNotBlank(),
+                                enabled = !deviceFlowBusy,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 if (deviceFlowBusy) {
@@ -254,8 +309,16 @@ fun SettingsScreen(vm: AppViewModel, navController: NavController) {
                                         color = MaterialTheme.colorScheme.onPrimary)
                                     Spacer(Modifier.width(8.dp))
                                 }
-                                Text("Connect with GitHub OAuth")
+                                Text("Sign in with GitHub")
                             }
+                            OutlinedTextField(
+                                value = clientId,
+                                onValueChange = { clientId = it },
+                                label = { Text("Advanced: your own OAuth App Client ID (optional)") },
+                                placeholder = { Text("Using APKForge's GitHub app") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true
+                            )
                         }
                     } else {
                         // PAT mode

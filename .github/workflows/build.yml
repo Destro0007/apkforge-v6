@@ -14,6 +14,13 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.9 }
+      - name: Verify the default GitHub OAuth client id supports Device Flow
+        run: |
+          ID=$(grep -oP 'DEFAULT_CLIENT_ID = "\K[^"]+' app/src/main/java/com/apkforge/v6/domain/github/GitHubAuth.kt)
+          echo "client id length: ${#ID}"
+          curl -sS -X POST https://github.com/login/device/code -H "Accept: application/json" \
+            --data-urlencode "client_id=$ID" --data-urlencode "scope=repo workflow" > resp.json
+          python3 -c "import json;d=json.load(open('resp.json'));print('OK device flow' if 'device_code' in d else 'FAILED: '+str(d));exit(0 if 'device_code' in d else 1)"
       - name: Prepare release keystore (secret if provided, else a throwaway test key)
         run: |
           if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
