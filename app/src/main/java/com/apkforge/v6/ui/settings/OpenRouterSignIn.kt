@@ -88,14 +88,14 @@ fun OpenRouterSignIn(onKey: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Sign in with OpenRouter") }
             Text(
-                "Opens OpenRouter in your browser. Sign in with Google or GitHub there, tap Authorize, copy the code it shows, and come back. Free models included, and OpenAI (ChatGPT) models are available there too.",
+                "Sign in with Google or GitHub on OpenRouter. Free models included.",
                 style = MaterialTheme.typography.bodySmall
             )
         } else {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("1. Sign in on OpenRouter and tap Authorize.", style = MaterialTheme.typography.bodySmall)
-                    Text("2. Copy the code it shows, then come back here. APKForge picks it up automatically.",
+                    Text("1. Sign in and tap Authorize.", style = MaterialTheme.typography.bodySmall)
+                    Text("2. Copy the code, then come back here.",
                         style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(

@@ -68,6 +68,8 @@ fun SettingsScreen(vm: AppViewModel, navController: NavController) {
     var deviceFlowError by remember { mutableStateOf("") }
     var resumeNow by remember { mutableStateOf(false) }
     var patMode by remember { mutableStateOf(false) }
+    var showOtherProviders by rememberSaveable { mutableStateOf(false) }
+    var showManualKey by rememberSaveable { mutableStateOf(false) }
     var patInput by remember { mutableStateOf("") }
     var patVisible by remember { mutableStateOf(false) }
     var clientId by remember { mutableStateOf("") }
@@ -224,19 +226,12 @@ fun SettingsScreen(vm: AppViewModel, navController: NavController) {
                     )
                 } else {
                     // Not connected
-                    TabRow(selectedTabIndex = if (patMode) 1 else 0) {
-                        Tab(selected = !patMode, onClick = { patMode = false },
-                            text = { Text("OAuth (Recommended)") })
-                        Tab(selected = patMode, onClick = { patMode = true },
-                            text = { Text("Personal Token") })
-                    }
-
                     if (!patMode) {
                         // GitHub sign-in (OAuth Device Flow, no client secret needed)
                         Spacer(Modifier.height(8.dp))
                         if (userCode.isBlank()) {
                             Text(
-                                "Sign in with your GitHub account. GitHub opens in your browser with the account you are already signed in to \u2014 paste the code, tap Authorize, and you are done.",
+                                "Connect GitHub to build your apps in the cloud.",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
@@ -311,20 +306,26 @@ fun SettingsScreen(vm: AppViewModel, navController: NavController) {
                                         color = MaterialTheme.colorScheme.onPrimary)
                                     Spacer(Modifier.width(8.dp))
                                 }
-                                Text("Sign in with GitHub")
+                                Text("Connect GitHub")
                             }
-                            OutlinedTextField(
-                                value = clientId,
-                                onValueChange = { clientId = it },
-                                label = { Text("Advanced: your own OAuth App Client ID (optional)") },
-                                placeholder = { Text("Using APKForge's GitHub app") },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true
-                            )
+                        }
+                        if (userCode.isBlank()) {
+                            TextButton(onClick = { patMode = true }) {
+                                Text("Advanced options", style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     } else {
-                        // PAT mode
+                        // Advanced: personal token / own OAuth app
                         Spacer(Modifier.height(8.dp))
+                        TextButton(onClick = { patMode = false }) { Text("\u2190 Back to simple sign-in") }
+                        OutlinedTextField(
+                            value = clientId,
+                            onValueChange = { clientId = it },
+                            label = { Text("Your own OAuth App Client ID (optional)") },
+                            placeholder = { Text("Using APKForge's GitHub app") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
                         OutlinedTextField(
                             value = patInput,
                             onValueChange = { patInput = it },
@@ -381,10 +382,14 @@ fun SettingsScreen(vm: AppViewModel, navController: NavController) {
                 expanded = showAiSection,
                 onToggle = { showAiSection = !showAiSection }
             ) {
-                // Provider selector
-                Text("Provider", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Provider selector (hidden until asked for: OpenRouter is the simple default)
+                val providersVisible = showOtherProviders || aiProvider != AiProviderName.OPENROUTER
+                if (!providersVisible) {
+                    TextButton(onClick = { showOtherProviders = true }) {
+                        Text("Use Gemini or Groq instead", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                if (providersVisible) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
                         AiProviderName.OPENROUTER to "OpenRouter",
                         AiProviderName.GEMINI to "Gemini",
@@ -415,11 +420,15 @@ fun SettingsScreen(vm: AppViewModel, navController: NavController) {
                                 finally { modelLoading = false }
                             }
                         }
-                        if (!openRouterKey.startsWith("•")) {
+                        val orSaved = openRouterKey.startsWith("•")
+                        if (!orSaved) {
                             OpenRouterSignIn(onKey = saveKey)
-                            Text("Or paste a key yourself:", style = MaterialTheme.typography.labelMedium)
+                            TextButton(onClick = { showManualKey = !showManualKey }) {
+                                Text(if (showManualKey) "Hide key entry" else "Paste a key instead",
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
                         }
-                        ApiKeyField(
+                        if (orSaved || showManualKey) ApiKeyField(
                             label = "OpenRouter API Key",
                             value = openRouterKey,
                             visible = openRouterVisible,
