@@ -4,8 +4,9 @@ set -u
 PKG=com.apkforge.v6
 OUT=ci-out; mkdir -p $OUT
 FAIL=0
-adb install -r -t apk/app-debug.apk || { echo "INSTALL FAILED"; exit 1; }
-adb install -r -t apk/app-debug-androidTest.apk || { echo "TEST APK INSTALL FAILED"; exit 1; }
+VARIANT=${VARIANT:-debug}
+adb install -r -t apk/app-$VARIANT.apk || { echo "INSTALL FAILED"; exit 1; }
+[ "$VARIANT" = debug ] && { adb install -r -t apk/app-debug-androidTest.apk || { echo "TEST APK INSTALL FAILED"; exit 1; }; }
 adb logcat -c
 
 echo "== Cold launch"
@@ -26,6 +27,7 @@ adb logcat -d > $OUT/logcat_monkey.txt
 if grep -E "FATAL EXCEPTION" -A3 $OUT/logcat_monkey.txt | grep -q "Process: $PKG"; then echo "APP FATAL EXCEPTION:"; grep -E "FATAL EXCEPTION" -A25 $OUT/logcat_monkey.txt | head -60; FAIL=1; fi
 if [ -z "$(adb shell pidof $PKG | tr -d '\r')" ]; then echo "APP NOT RUNNING AFTER MONKEY"; fi
 
+if [ "$VARIANT" = debug ]; then
 echo "== Export all templates through the real assembler"
 adb shell am instrument -w $PKG.test/androidx.test.runner.AndroidJUnitRunner | tee $OUT/instrument.txt
 if ! grep -q "^OK (" $OUT/instrument.txt; then echo "TEMPLATE EXPORT TEST FAILED"; FAIL=1; fi
@@ -33,5 +35,6 @@ mkdir -p exported
 adb exec-out run-as $PKG tar -C files/export -cf - . | tar -C exported -xf - || { echo "PULL FAILED"; FAIL=1; }
 [ -n "$(ls exported 2>/dev/null)" ] || { echo "NO EXPORTED PROJECTS"; FAIL=1; }
 ls exported | head -40
+fi
 echo $FAIL > $OUT/fail.txt
 exit 0

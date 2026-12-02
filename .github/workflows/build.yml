@@ -14,12 +14,31 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.9 }
-      - name: Build debug APK + test APK
-        run: gradle assembleDebug assembleDebugAndroidTest --stacktrace
+      - name: Prepare release keystore (secret if provided, else a throwaway test key)
+        run: |
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/release.jks
+            echo "KEYSTORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD }}" >> $GITHUB_ENV
+            echo "KEY_ALIAS=${{ secrets.KEY_ALIAS }}" >> $GITHUB_ENV
+            echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> $GITHUB_ENV
+            echo "SIGNING=production" >> $GITHUB_ENV
+          else
+            keytool -genkeypair -keystore $RUNNER_TEMP/release.jks -alias apkforge -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass testpass123 -keypass testpass123 -dname "CN=APKForge Test, O=APKForge"
+            echo "KEYSTORE_PASSWORD=testpass123" >> $GITHUB_ENV
+            echo "KEY_ALIAS=apkforge" >> $GITHUB_ENV
+            echo "KEY_PASSWORD=testpass123" >> $GITHUB_ENV
+            echo "SIGNING=test-key" >> $GITHUB_ENV
+          fi
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> $GITHUB_ENV
+      - name: Build debug APK, test APK and release APK
+        run: gradle assembleDebug assembleDebugAndroidTest assembleRelease --stacktrace
       - name: Collect APKs
         run: |
           mkdir -p apk
           cp app/build/outputs/apk/debug/app-debug.apk apk/
+          cp app/build/outputs/apk/release/app-release.apk apk/
+          cp app/build/outputs/mapping/release/mapping.txt apk/mapping.txt || true
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apk/
       - uses: actions/upload-artifact@v4
         with: { name: APKForge-debug, path: apk/ }
@@ -28,7 +47,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp apk/app-debug.apk APKForge-v6-debug.apk
-          gh release create "v6-debug-${{ github.run_number }}" APKForge-v6-debug.apk \
+          cp apk/app-release.apk APKForge-v6-release-${SIGNING}.apk
+          gh release create "v6-debug-${{ github.run_number }}" APKForge-v6-debug.apk APKForge-v6-release-${SIGNING}.apk \
             --prerelease --target "${{ github.sha }}" \
             --title "APKForge v6 debug build #${{ github.run_number }}" \
             --notes "Debug build from commit ${{ github.sha }}. Emulator smoke test results are in the Actions run."
@@ -37,6 +57,12 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [debug, release]
+    env:
+      VARIANT: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -57,9 +83,9 @@ jobs:
           script: bash ci/emulator-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: emulator-results, path: ci-out/ }
+        with: { name: emulator-results-${{ matrix.variant }}, path: ci-out/ }
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.variant == 'debug'
         with: { name: exported-sample-projects, path: exported/ }
       - name: Fail if the smoke test found problems
         run: test "$(cat ci-out/fail.txt)" = "0"

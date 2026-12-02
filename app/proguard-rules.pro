@@ -1,10 +1,10 @@
-# APKForge v2 ProGuard rules
+# APKForge v6 ProGuard rules
 
 # Keep Room entities
--keep class com.apkforge.v2.data.model.** { *; }
+-keep class com.apkforge.v6.data.model.** { *; }
 
 # Keep data classes used in Gson/JSON serialization
--keepclassmembers class com.apkforge.v2.data.model.** {
+-keepclassmembers class com.apkforge.v6.data.model.** {
     public <init>(...);
 }
 
@@ -31,8 +31,8 @@
 -keep class androidx.security.crypto.** { *; }
 
 # Keep GitHub and AI response data classes
--keep class com.apkforge.v2.domain.github.** { *; }
--keep class com.apkforge.v2.domain.ai.** { *; }
+-keep class com.apkforge.v6.domain.github.** { *; }
+-keep class com.apkforge.v6.domain.ai.** { *; }
 
 # Remove logging in release
 -assumenosideeffects class android.util.Log {
@@ -41,3 +41,21 @@
     public static int d(...);
     public static int i(...);
 }
+
+# Keep line numbers for crash reports
+-keepattributes SourceFile,LineNumberTable,Signature,*Annotation*
+-renamesourcefileattribute SourceFile
+
+# Room-generated code and DAOs
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep @androidx.room.Dao interface * { *; }
+
+# Rich text / markdown renderer (reflection-based parsers)
+-dontwarn com.halilibo.**
+-keep class org.commonmark.** { *; }
+-dontwarn org.commonmark.**
+
+# Tink (used by androidx.security.crypto)
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+-keep class com.google.crypto.tink.** { *; }
