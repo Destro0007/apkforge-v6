@@ -1,8 +1,8 @@
-# APKForge v2
+# APKForge v6
 
 > Build Android apps from your Android phone — no PC required.
 
-APKForge v2 is a fully native Android application that lets you write, generate, and build Android apps entirely from your phone. It combines an AI code assistant, a multi-file code editor, GitHub integration, and cloud APK compilation into one seamless workflow.
+APKForge v6 is a fully native Android application that lets you write, generate, and build Android apps entirely from your phone. It combines an AI code assistant, a multi-file code editor, GitHub integration, and cloud APK compilation into one seamless workflow.
 
 ## Features
 
