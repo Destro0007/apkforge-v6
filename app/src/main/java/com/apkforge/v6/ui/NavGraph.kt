@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 
 sealed class Screen(val route: String, val label: String, val icon: ImageVector) {
+    object Simple       : Screen("simple",      "Build",    Icons.Default.Build)
     object Home         : Screen("home",        "Home",     Icons.Default.Home)
     object Projects     : Screen("projects",    "Projects", Icons.Default.FolderOpen)
     object AiStudio     : Screen("aistudio/{projectId}", "AI Studio", Icons.Default.AutoAwesome)
@@ -52,7 +53,7 @@ sealed class Screen(val route: String, val label: String, val icon: ImageVector)
 }
 
 val bottomNavItems = listOf(
-    Screen.Home, Screen.Projects, Screen.Templates, Screen.Settings
+    Screen.Simple, Screen.Projects, Screen.Templates, Screen.Settings
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,7 +69,7 @@ fun AppNavHost(vm: AppViewModel) {
     }
 
     // Decide start destination based on onboarding state
-    val startDest = Screen.Home.route
+    val startDest = Screen.Simple.route
 
     // Hide bottom bar on onboarding and wizard screens
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -92,6 +93,13 @@ fun AppNavHost(vm: AppViewModel) {
                             popUpTo(Screen.Onboarding.route) { inclusive = true }
                         }
                     }
+                )
+            }
+
+            composable(Screen.Simple.route) {
+                com.apkforge.v6.ui.simple.SimpleBuilderScreen(
+                    vm = vm,
+                    onOpenSettings = { navController.navigate(Screen.Settings.route) }
                 )
             }
 
