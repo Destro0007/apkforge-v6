@@ -402,12 +402,8 @@ fun SettingsScreen(vm: AppViewModel, navController: NavController) {
 
                 // Key input for selected provider
                 when (aiProvider) {
-                    AiProviderName.OPENROUTER -> ApiKeyField(
-                        label = "OpenRouter API Key",
-                        value = openRouterKey,
-                        visible = openRouterVisible,
-                        onToggleVisibility = { openRouterVisible = !openRouterVisible },
-                        onSave = { key ->
+                    AiProviderName.OPENROUTER -> {
+                        val saveKey: (String) -> Unit = { key ->
                             vm.viewModelScope.launch {
                                 vm.secure.storeOpenRouterKey(key)
                                 openRouterKey = "•".repeat(minOf(key.length, 20))
@@ -418,9 +414,22 @@ fun SettingsScreen(vm: AppViewModel, navController: NavController) {
                                 catch (e: Exception) { modelError = e.message ?: "Error" }
                                 finally { modelLoading = false }
                             }
-                        },
-                        helpText = "Free at openrouter.ai — many free models available"
-                    )
+                        }
+                        if (!openRouterKey.startsWith("•")) {
+                            OpenRouterSignIn(onKey = saveKey)
+                            Text("Or paste a key yourself:", style = MaterialTheme.typography.labelMedium)
+                        }
+                        ApiKeyField(
+                            label = "OpenRouter API Key",
+                            value = openRouterKey,
+                            visible = openRouterVisible,
+                            onToggleVisibility = { openRouterVisible = !openRouterVisible },
+                            onSave = saveKey,
+                            helpText = "Free at openrouter.ai — many free models available",
+                            getKeyUrl = "https://openrouter.ai/keys",
+                            keyPattern = Regex("sk-or-[A-Za-z0-9_\\-]{16,}")
+                        )
+                    }
                     AiProviderName.GEMINI -> ApiKeyField(
                         label = "Google Gemini API Key",
                         value = geminiKey,
@@ -437,7 +446,9 @@ fun SettingsScreen(vm: AppViewModel, navController: NavController) {
                                 finally { modelLoading = false }
                             }
                         },
-                        helpText = "Free quota at aistudio.google.com"
+                        helpText = "Free quota at aistudio.google.com",
+                        getKeyUrl = "https://aistudio.google.com/apikey",
+                        keyPattern = Regex("AIza[0-9A-Za-z_\\-]{35}")
                     )
                     AiProviderName.GROQ -> ApiKeyField(
                         label = "Groq API Key",
@@ -455,7 +466,9 @@ fun SettingsScreen(vm: AppViewModel, navController: NavController) {
                                 finally { modelLoading = false }
                             }
                         },
-                        helpText = "Free at console.groq.com"
+                        helpText = "Free at console.groq.com",
+                        getKeyUrl = "https://console.groq.com/keys",
+                        keyPattern = Regex("gsk_[A-Za-z0-9]{20,}")
                     )
                 }
 
@@ -675,11 +688,29 @@ fun ApiKeyField(
     visible: Boolean,
     onToggleVisibility: () -> Unit,
     onSave: (String) -> Unit,
-    helpText: String
+    helpText: String,
+    getKeyUrl: String? = null,
+    keyPattern: Regex? = null
 ) {
     var editValue by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf(false) }
+    var detected by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
+    val uriHandler = LocalUriHandler.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val savedAndLocked = value.startsWith("\u2022") && !editing
+
+    // After the user copies a key on the provider's website and returns, fill it in for them.
+    DisposableEffect(lifecycleOwner, keyPattern, savedAndLocked) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && keyPattern != null && !savedAndLocked && editValue.isBlank()) {
+                val clip = clipboard.getText()?.text.orEmpty().trim()
+                if (keyPattern.matches(clip)) { editValue = clip; detected = true }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     if (!editing && value.startsWith("\u2022")) {
         // Show saved indicator + change button
@@ -708,13 +739,22 @@ fun ApiKeyField(
             },
             supportingText = { Text(helpText) }
         )
+        if (detected && editValue.isNotBlank()) {
+            Text("Key found on your clipboard \u2014 tap Save Key.", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary)
+        }
+        if (getKeyUrl != null) {
+            OutlinedButton(onClick = { try { uriHandler.openUri(getKeyUrl) } catch (_: Exception) {} }) {
+                Text("Get a free key")
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
                 val pasted = clipboard.getText()?.text.orEmpty().filterNot { it.isWhitespace() }
                 if (pasted.isNotEmpty()) editValue = pasted
             }) { Text("Paste") }
             Button(
-                onClick = { onSave(editValue); editValue = ""; editing = false },
+                onClick = { onSave(editValue); editValue = ""; editing = false; detected = false },
                 enabled = editValue.isNotBlank()
             ) { Text("Save Key") }
             if (editing) {
