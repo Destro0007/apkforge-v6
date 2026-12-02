@@ -92,6 +92,7 @@ jobs:
 
   build-samples:
     needs: emulator-test
+    if: ${{ !cancelled() && needs.emulator-test.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
