@@ -111,6 +111,9 @@ dependencies {
     implementation("com.halilibo.compose-richtext:richtext-ui-material3:0.17.0")
 
     // Debug
+    androidTestImplementation(composeBom)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.1")
 

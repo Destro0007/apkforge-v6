@@ -10,6 +10,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -677,8 +679,9 @@ fun ApiKeyField(
 ) {
     var editValue by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
 
-    if (!editing && value.startsWith("•")) {
+    if (!editing && value.startsWith("\u2022")) {
         // Show saved indicator + change button
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -689,12 +692,14 @@ fun ApiKeyField(
             TextButton(onClick = { editValue = ""; editing = true }) { Text("Change") }
         }
     } else {
+        // Always editable: the old version ignored input until a key had already been saved.
         OutlinedTextField(
-            value = if (editing) editValue else value,
-            onValueChange = { if (editing) editValue = it },
+            value = editValue,
+            onValueChange = { editValue = it.filterNot { c -> c.isWhitespace() } },
             label = { Text(label) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrect = false),
             visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
                 IconButton(onClick = onToggleVisibility) {
@@ -704,8 +709,12 @@ fun ApiKeyField(
             supportingText = { Text(helpText) }
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                val pasted = clipboard.getText()?.text.orEmpty().filterNot { it.isWhitespace() }
+                if (pasted.isNotEmpty()) editValue = pasted
+            }) { Text("Paste") }
             Button(
-                onClick = { onSave(editValue); editing = false },
+                onClick = { onSave(editValue); editValue = ""; editing = false },
                 enabled = editValue.isNotBlank()
             ) { Text("Save Key") }
             if (editing) {
