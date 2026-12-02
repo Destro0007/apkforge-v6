@@ -339,6 +339,30 @@ fun NotesApp(vm: NotesViewModel = viewModel()) {
         )
     }
 }
+
+### FILE: java/com/example/myapp/NotesViewModel.kt
+package com.example.myapp
+
+import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+data class Note(val id: Long, val text: String)
+
+class NotesViewModel : ViewModel() {
+    private val _notes = MutableStateFlow<List<Note>>(emptyList())
+    val notes: StateFlow<List<Note>> = _notes.asStateFlow()
+    private var nextId = 1L
+
+    fun add(text: String) {
+        _notes.value = listOf(Note(nextId++, text.trim())) + _notes.value
+    }
+
+    fun delete(note: Note) {
+        _notes.value = _notes.value.filterNot { it.id == note.id }
+    }
+}
 """.trimIndent()
 
     private fun todoAppFiles() = """
