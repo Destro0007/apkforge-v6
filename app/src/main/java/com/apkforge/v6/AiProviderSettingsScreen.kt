@@ -35,7 +35,6 @@ fun AiProviderSettingsScreen(
     val incoming = AuthInbox.code
     LaunchedEffect(incoming) {
         val code = incoming ?: return@LaunchedEffect
-        AuthInbox.code = null
         message = "Finishing the connection…"
         try {
             val key = withContext(Dispatchers.IO) { OpenRouterConnect.exchange(context, code) }
@@ -44,6 +43,8 @@ fun AiProviderSettingsScreen(
             message = "Connected to OpenRouter. Your key is saved securely on this phone."
         } catch (error: Exception) {
             message = error.message ?: "Could not connect."
+        } finally {
+            AuthInbox.code = null
         }
     }
 
