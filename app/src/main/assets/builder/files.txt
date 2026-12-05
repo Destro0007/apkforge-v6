@@ -1,0 +1,4 @@
+skeleton/settings.gradle.kts
+skeleton/build.gradle.kts
+skeleton/gradle.properties
+skeleton/app/build.gradle.kts

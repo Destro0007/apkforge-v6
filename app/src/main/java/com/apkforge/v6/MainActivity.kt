@@ -318,16 +318,7 @@ private fun ApkForgeApp() {
                     settingsStore = aiSettingsStore
                 )
 
-                ForgeTab.BUILDS -> InfoScreen(
-                    "Cloud Builds",
-                    "Build APKs through GitHub Actions.",
-                    listOf(
-                        "Debug APK workflow: configured",
-                        "Build history: planned",
-                        "Artifact download: planned",
-                        "APK verification: planned"
-                    )
-                )
+                ForgeTab.BUILDS -> CloudBuildScreen()
 
                 ForgeTab.SETTINGS -> AiProviderSettingsScreen(
                     settingsStore = aiSettingsStore

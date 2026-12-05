@@ -1,0 +1,55 @@
+name: Cloud build
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: "Project id (folder under projects/)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Assemble project
+        env:
+          ID: ${{ github.event.inputs.id }}
+        run: |
+          set -e
+          test -d "projects/$ID"
+          rm -rf work && cp -r skeleton work
+          cp -r "projects/$ID/." work/
+          echo "PKG=$(tr -d '\r\n ' < work/package.txt)" >> $GITHUB_ENV
+          echo "LABEL=$(head -c 60 work/label.txt | tr -d '\r\n"$`\\')" >> $GITHUB_ENV
+      - name: Build debug APK
+        id: build
+        run: |
+          cd work
+          set +e
+          gradle :app:assembleDebug -Ppkg="$PKG" -Plabel="$LABEL" --stacktrace > ../build.log 2>&1
+          echo "code=$?" >> $GITHUB_OUTPUT
+          exit 0
+      - name: Publish result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ github.event.inputs.id }}
+          CODE: ${{ steps.build.outputs.code }}
+        run: |
+          TAG="b-$ID"
+          gh release delete "$TAG" --yes --cleanup-tag >/dev/null 2>&1 || true
+          if [ "$CODE" = "0" ] && ls work/app/build/outputs/apk/debug/*.apk >/dev/null 2>&1; then
+            cp work/app/build/outputs/apk/debug/*.apk "app-$ID.apk"
+            gh release create "$TAG" "app-$ID.apk" --title "Build $ID" --notes "SUCCESS"
+          else
+            { echo "FAILED"; grep -E "^e: |error:|What went wrong|Execution failed|FAILED|Unresolved|Could not" -A2 build.log | head -80; } > notes.txt
+            gh release create "$TAG" --title "Build $ID" --notes-file notes.txt
+          fi
