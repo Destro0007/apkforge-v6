@@ -76,14 +76,14 @@ class CloudBuilder(private val context: Context, private val token: String) {
         }
     }
 
-    fun dispatch(repo: String, id: String) {
+    fun dispatch(repo: String, id: String, test: Boolean = false) {
         val (c, t) = call("POST", "$api/repos/$repo/actions/workflows/build.yml/dispatches",
-            JSONObject().put("ref", "main").put("inputs", JSONObject().put("id", id)))
+            JSONObject().put("ref", "main").put("inputs", JSONObject().put("id", id).put("smoke", if (test) "true" else "false")))
         if (c != 204) throw IllegalStateException("Could not start build ($c): ${t.take(160)}")
     }
 
     /** Polls for the release "b-<id>" created when the build finishes. Returns the APK file, or throws with the error notes. */
-    fun waitForApk(repo: String, id: String, progress: (String) -> Unit): File {
+    fun waitForApk(repo: String, id: String, test: Boolean, progress: (String) -> Unit): Pair<File, String> {
         val started = System.currentTimeMillis()
         // an old release for this id would be deleted by the workflow; remember its id so we do not pick it up early
         val old = releaseId(repo, id)
@@ -98,9 +98,27 @@ class CloudBuilder(private val context: Context, private val token: String) {
             val assets: JSONArray = rel.getJSONArray("assets")
             if (assets.length() == 0) throw IllegalStateException(rel.optString("body", "Build failed"))
             progress("Downloading APK…")
-            return download(assets.getJSONObject(0).getString("url"), id)
+            val apkAsset = (0 until assets.length()).map { assets.getJSONObject(it) }.first { it.getString("name").endsWith(".apk") }
+            val apk = download(apkAsset.getString("url"), id)
+            if (!test) return apk to ""
+            return apk to waitForTest(repo, id, progress)
         }
         throw IllegalStateException("Timed out waiting for the build.")
+    }
+
+    /** Waits for the emulator test to add a line "TEST: ..." to the release notes. */
+    private fun waitForTest(repo: String, id: String, progress: (String) -> Unit): String {
+        val started = System.currentTimeMillis()
+        while (System.currentTimeMillis() - started < 15 * 60 * 1000) {
+            progress("APK ready. Testing it in an emulator… ${(System.currentTimeMillis() - started) / 1000}s")
+            Thread.sleep(10000)
+            val (c, t) = call("GET", "$api/repos/$repo/releases/tags/b-$id")
+            if (c != 200) continue
+            val body = JSONObject(t).optString("body", "")
+            val line = body.lines().firstOrNull { it.startsWith("TEST:") }
+            if (line != null) return line.removePrefix("TEST:").trim()
+        }
+        return "Test did not finish in time (the APK is still fine to try)"
     }
 
     private fun releaseId(repo: String, id: String): Long {

@@ -35,6 +35,8 @@ fun CloudBuildScreen() {
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var apk by remember { mutableStateOf<File?>(null) }
+    var testIt by remember { mutableStateOf(true) }
+    var testResult by remember { mutableStateOf("") }
 
     fun run(block: suspend () -> Unit) {
         if (busy) return
@@ -81,6 +83,11 @@ fun CloudBuildScreen() {
         OutlinedTextField(pasted, { pasted = it }, label = { Text("=== FILE: … === blocks") },
             modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp))
 
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Switch(checked = testIt, onCheckedChange = { testIt = it })
+            Spacer(Modifier.width(10.dp))
+            Text("Test in an emulator first (adds about 5 minutes)", fontSize = 13.sp)
+        }
         Button(enabled = !busy && repo.isNotEmpty() && pasted.isNotBlank(), onClick = {
             run {
                 val files = CloudBuilder.parseFiles(pasted)
@@ -90,17 +97,19 @@ fun CloudBuildScreen() {
                 val b = CloudBuilder(ctx, token)
                 val file = withContext(Dispatchers.IO) {
                     b.sendProject(repo, id, pkg, appName, files) { p -> status = p }
-                    b.dispatch(repo, id)
-                    b.waitForApk(repo, id) { p -> status = p }
+                    b.dispatch(repo, id, testIt)
+                    b.waitForApk(repo, id, testIt) { p -> status = p }
                 }
-                apk = file
-                say("Done! APK ready (${file.length() / 1024} KB). Tap Install.")
+                apk = file.first
+                testResult = file.second
+                say("Done! APK ready (${file.first.length() / 1024} KB). Tap Install.")
             }
         }) { Text("4. Build APK") }
 
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotEmpty()) Text(status, fontSize = 13.sp)
 
+        if (testResult.isNotEmpty()) Text("Emulator test: $testResult", fontSize = 14.sp)
         apk?.let { f ->
             Button(onClick = {
                 val uri: Uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
