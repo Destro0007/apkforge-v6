@@ -150,8 +150,14 @@ private class GeneratedFileWriter(context: Context) {
 }
 
 class MainActivity : ComponentActivity() {
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        OpenRouterConnect.codeFrom(intent.data)?.let { AuthInbox.code = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        OpenRouterConnect.codeFrom(intent?.data)?.let { AuthInbox.code = it }
 
         if (BuildConfig.DEBUG) {
             Firebase.initialize(context = this)
